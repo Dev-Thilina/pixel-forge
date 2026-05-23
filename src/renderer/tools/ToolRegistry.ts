@@ -9,6 +9,7 @@ import { RectangleTool } from './RectangleTool';
 import { EllipseTool } from './EllipseTool';
 import { SelectionTool } from './SelectionTool';
 import { MoveTool } from './MoveTool';
+import { ShadeTool } from './ShadeTool';
 
 /**
  * ToolRegistry - Factory for creating tool instances.
@@ -27,6 +28,7 @@ export class ToolRegistry {
     this.register(new EllipseTool());
     this.register(new SelectionTool());
     this.register(new MoveTool());
+    this.register(new ShadeTool());
   }
 
   private register(tool: BaseTool): void {

@@ -1,4 +1,4 @@
-import { BaseTool, drawEllipse } from './BaseTool';
+import { BaseTool, drawEllipse, applyOpacity } from './BaseTool';
 import type { ToolPointerEvent, ToolType, PixelData } from '@shared/types';
 import { clonePixelData } from '@shared/types';
 
@@ -38,7 +38,10 @@ export class EllipseTool extends BaseTool {
     const layer = this.callbacks?.getLayer();
     if (!layer) return;
 
-    const color = this.callbacks?.getPrimaryColor() ?? { r: 0, g: 0, b: 0, a: 255 };
+    const color = applyOpacity(
+      this.callbacks?.getPrimaryColor() ?? { r: 0, g: 0, b: 0, a: 255 },
+      this.callbacks?.getToolOpacity() ?? 255,
+    );
     const canvasSize = this.callbacks?.getCanvasSize() ?? { width: 64, height: 64 };
     const layerPixels = this.callbacks?.getLayerPixels(layer.id);
     if (!layerPixels) return;
@@ -64,7 +67,10 @@ export class EllipseTool extends BaseTool {
     const snap = this.snapshots.find(s => s.layerId === layer.id);
     if (!snap) return;
 
-    const color = this.callbacks?.getPrimaryColor() ?? { r: 0, g: 0, b: 0, a: 255 };
+    const color = applyOpacity(
+      this.callbacks?.getPrimaryColor() ?? { r: 0, g: 0, b: 0, a: 255 },
+      this.callbacks?.getToolOpacity() ?? 255,
+    );
     const canvasSize = this.callbacks?.getCanvasSize() ?? { width: 64, height: 64 };
     const cx = Math.round((this.startX + x) / 2);
     const cy = Math.round((this.startY + y) / 2);

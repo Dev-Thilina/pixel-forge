@@ -62,14 +62,31 @@ export abstract class BaseTool {
 
 // ─── Drawing Helpers ───
 
-/** Draw a single pixel (flood-fill style) */
+/** Darken a color by 20% for overlay rendering */
+export function applyOpacity(color: RGBA, opacity: number): RGBA {
+  return { ...color, a: Math.round((color.a * opacity) / 255) };
+}
+
+/** Draw a single pixel. When alpha < 255, blends with the existing pixel. */
 export function putPixel(data: PixelData, x: number, y: number, width: number, height: number, color: RGBA): void {
   if (x < 0 || x >= width || y < 0 || y >= height) return;
   const i = getPixelIndex(x, y, width);
-  data[i] = color.r;
-  data[i + 1] = color.g;
-  data[i + 2] = color.b;
-  data[i + 3] = color.a;
+  if (color.a >= 255) {
+    data[i] = color.r;
+    data[i + 1] = color.g;
+    data[i + 2] = color.b;
+    data[i + 3] = 255;
+  } else if (color.a > 0) {
+    // Alpha blend with existing pixel
+    const srcA = color.a / 255;
+    const dstA = data[i + 3] / 255;
+    const outA = srcA + dstA * (1 - srcA);
+    data[i] = Math.round((color.r * srcA + data[i] * dstA * (1 - srcA)) / outA);
+    data[i + 1] = Math.round((color.g * srcA + data[i + 1] * dstA * (1 - srcA)) / outA);
+    data[i + 2] = Math.round((color.b * srcA + data[i + 2] * dstA * (1 - srcA)) / outA);
+    data[i + 3] = Math.round(outA * 255);
+  }
+  // color.a === 0: do nothing
 }
 
 /** Draw a thick pixel (circle brush) */

@@ -42,6 +42,33 @@ export function useKeyboardShortcuts(): void {
         return;
       }
 
+      // Delete / Backspace — clear selected area
+      if (e.key === 'Delete' || e.key === 'Backspace') {
+        const sel = useSelectionStore.getState();
+        if (!sel.active) return;
+        e.preventDefault();
+        const store = useProjectStore.getState();
+        const layer = store.layers.find(l => l.id === store.currentLayerId);
+        if (!layer || layer.locked) return;
+        // Push undo entry before clearing
+        useHistoryStore.getState().pushEntry('erase', store.layers, 'Clear selection', store.width, store.height);
+        const newPixels = new Uint8ClampedArray(layer.pixels);
+        for (let y = sel.y; y < sel.y + sel.height; y++) {
+          for (let x = sel.x; x < sel.x + sel.width; x++) {
+            if (x >= 0 && x < store.width && y >= 0 && y < store.height) {
+              const i = (y * store.width + x) * 4;
+              newPixels[i] = 0; newPixels[i + 1] = 0; newPixels[i + 2] = 0; newPixels[i + 3] = 0;
+            }
+          }
+        }
+        useProjectStore.setState({
+          layers: store.layers.map(l => l.id === layer.id ? { ...l, pixels: newPixels } : l),
+          isDirty: true,
+        });
+        getEngine().markDirty();
+        return;
+      }
+
       // Ctrl+ shortcuts
       if (ctrl) {
         switch (e.key.toLowerCase()) {
@@ -137,6 +164,7 @@ const keyToToolMap: Record<string, ToolType> = {
   'O': 'ellipse',
   'S': 'selection',
   'V': 'move',
+  'H': 'shade',
 };
 
 function mapKeyToTool(key: string): ToolType | null {

@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import type { HistoryEntry, HistoryActionType, PixelData, Layer } from '@shared/types';
 import { clonePixelData } from '@shared/types';
 
-const MAX_HISTORY = 100;
+const MAX_HISTORY = 50;
 
 interface HistoryState {
   entries: HistoryEntry[];

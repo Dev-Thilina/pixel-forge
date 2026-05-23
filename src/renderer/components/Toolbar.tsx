@@ -13,6 +13,7 @@ const TOOL_ICONS: Record<ToolType, string> = {
   ellipse: '⭕',
   selection: '🔲',
   move: '✋',
+  shade: '🌗',
 };
 
 interface ToolButtonProps {

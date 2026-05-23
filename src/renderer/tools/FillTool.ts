@@ -1,4 +1,4 @@
-import { BaseTool, floodFill } from './BaseTool';
+import { BaseTool, floodFill, applyOpacity } from './BaseTool';
 import type { ToolPointerEvent, ToolType, PixelData } from '@shared/types';
 import { clonePixelData } from '@shared/types';
 
@@ -11,7 +11,10 @@ export class FillTool extends BaseTool {
     const layer = this.callbacks?.getLayer();
     if (!layer || layer.locked) return false;
 
-    const color = this.callbacks?.getPrimaryColor() ?? { r: 0, g: 0, b: 0, a: 255 };
+    const color = applyOpacity(
+      this.callbacks?.getPrimaryColor() ?? { r: 0, g: 0, b: 0, a: 255 },
+      this.callbacks?.getToolOpacity() ?? 255,
+    );
     const canvasSize = this.callbacks?.getCanvasSize() ?? { width: 64, height: 64 };
     const layerPixels = this.callbacks?.getLayerPixels(layer.id);
     if (!layerPixels) return true;

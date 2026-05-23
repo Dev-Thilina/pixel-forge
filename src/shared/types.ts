@@ -136,11 +136,13 @@ export type ToolType =
   | 'rectangle'
   | 'ellipse'
   | 'selection'
-  | 'move';
+  | 'move'
+  | 'shade';
 
 export const TOOLS: ToolType[] = [
   'pencil', 'eraser', 'fill', 'color_picker',
   'line', 'rectangle', 'ellipse', 'selection', 'move',
+  'shade',
 ];
 
 export const TOOL_LABELS: Record<ToolType, string> = {
@@ -153,6 +155,7 @@ export const TOOL_LABELS: Record<ToolType, string> = {
   ellipse: 'Ellipse',
   selection: 'Selection',
   move: 'Move',
+  shade: 'Shade',
 };
 
 export const TOOL_SHORTCUTS: Record<ToolType, string> = {
@@ -165,6 +168,7 @@ export const TOOL_SHORTCUTS: Record<ToolType, string> = {
   ellipse: 'O',
   selection: 'S',
   move: 'V',
+  shade: 'H',
 };
 
 // ─── Tool Events ───

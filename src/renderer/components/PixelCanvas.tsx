@@ -7,7 +7,7 @@ import { useSelectionStore } from '@renderer/stores/selectionStore';
 import { getEngine } from '@renderer/engine/RenderingEngine';
 import { useColorStore } from '@renderer/stores/colorStore';
 import type { ToolPointerEvent, PixelData } from '@shared/types';
-import { clonePixelData } from '@shared/types';
+import { clonePixelData, getPixelIndex } from '@shared/types';
 import { pushHistory } from '@renderer/stores/historyStore';
 
 export const PixelCanvas: React.FC = () => {
@@ -56,9 +56,31 @@ export const PixelCanvas: React.FC = () => {
     markDirty: () => getEngine().markDirty(),
     applyPixels: (layerId: string, pixels: PixelData, _x: number, _y: number, w: number, h: number) => {
       const store = useProjectStore.getState();
-      const newLayers = store.layers.map(l =>
-        l.id === layerId ? { ...l, pixels: clonePixelData(pixels) } : l
-      );
+      const sel = useSelectionStore.getState();
+      const newLayers = store.layers.map(l => {
+        if (l.id !== layerId) return l;
+        let newPixels: PixelData;
+        if (sel.active) {
+          // Only apply changes within the selection bounds
+          newPixels = clonePixelData(l.pixels);
+          const x1 = Math.max(0, sel.x);
+          const y1 = Math.max(0, sel.y);
+          const x2 = Math.min(w, sel.x + sel.width);
+          const y2 = Math.min(h, sel.y + sel.height);
+          for (let y = y1; y < y2; y++) {
+            for (let x = x1; x < x2; x++) {
+              const i = getPixelIndex(x, y, w);
+              newPixels[i] = pixels[i];
+              newPixels[i + 1] = pixels[i + 1];
+              newPixels[i + 2] = pixels[i + 2];
+              newPixels[i + 3] = pixels[i + 3];
+            }
+          }
+        } else {
+          newPixels = clonePixelData(pixels);
+        }
+        return { ...l, pixels: newPixels };
+      });
       useProjectStore.setState({ layers: newLayers, isDirty: true });
       getEngine().markDirty();
     },

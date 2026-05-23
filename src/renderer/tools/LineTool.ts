@@ -1,4 +1,4 @@
-import { BaseTool, drawLine } from './BaseTool';
+import { BaseTool, drawLine, applyOpacity } from './BaseTool';
 import type { ToolPointerEvent, ToolType, PixelData } from '@shared/types';
 import { clonePixelData } from '@shared/types';
 
@@ -38,7 +38,10 @@ export class LineTool extends BaseTool {
     const layer = this.callbacks?.getLayer();
     if (!layer) return;
 
-    const color = this.callbacks?.getPrimaryColor() ?? { r: 0, g: 0, b: 0, a: 255 };
+    const color = applyOpacity(
+      this.callbacks?.getPrimaryColor() ?? { r: 0, g: 0, b: 0, a: 255 },
+      this.callbacks?.getToolOpacity() ?? 255,
+    );
     const size = this.callbacks?.getToolSize() ?? 1;
     const canvasSize = this.callbacks?.getCanvasSize() ?? { width: 64, height: 64 };
     const layerPixels = this.callbacks?.getLayerPixels(layer.id);
@@ -62,7 +65,10 @@ export class LineTool extends BaseTool {
   private drawPreview(x: number, y: number): void {
     const layer = this.callbacks?.getLayer();
     if (!layer) return;
-    const color = this.callbacks?.getPrimaryColor() ?? { r: 0, g: 0, b: 0, a: 255 };
+    const color = applyOpacity(
+      this.callbacks?.getPrimaryColor() ?? { r: 0, g: 0, b: 0, a: 255 },
+      this.callbacks?.getToolOpacity() ?? 255,
+    );
     const size = this.callbacks?.getToolSize() ?? 1;
     const canvasSize = this.callbacks?.getCanvasSize() ?? { width: 64, height: 64 };
     const layerPixels = this.callbacks?.getLayerPixels(layer.id);

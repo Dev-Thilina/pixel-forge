@@ -17,9 +17,14 @@ export const ColorPanel: React.FC = () => {
   const removeFromPalette = useColorStore((s) => s.removeFromPalette);
   const setPalette = useColorStore((s) => s.setPalette);
 
+  const shadingRange = useColorStore((s) => s.shadingRange);
+  const setShadingRange = useColorStore((s) => s.setShadingRange);
+  const clearShadingRange = useColorStore((s) => s.clearShadingRange);
+
   const [hexInput, setHexInput] = useState(primaryColor.hex);
   const [hsvValues, setHsvValues] = useState({ h: primaryColor.hsv.h, s: primaryColor.hsv.s, v: primaryColor.hsv.v });
   const [activeColorTab, setActiveColorTab] = useState<'sliders' | 'wheel'>('wheel');
+  const [rangePicking, setRangePicking] = useState(false);
 
   // Classic color wheel state
   const wheelRef = useRef<HTMLCanvasElement>(null);
@@ -30,6 +35,22 @@ export const ColorPanel: React.FC = () => {
     if (isPrimary) setPrimaryColor(color);
     else setSecondaryColor(color);
   }, [setPrimaryColor, setSecondaryColor]);
+
+  const handlePaletteClick = useCallback((index: number) => {
+    const pal = useColorStore.getState().palette;
+    if (rangePicking) {
+      if (shadingRange === null) {
+        // First click sets both start and end
+        setShadingRange(index, index);
+      } else {
+        // Second click sets end
+        setShadingRange(Math.min(shadingRange.start, index), Math.max(shadingRange.end, index));
+        setRangePicking(false);
+      }
+    } else {
+      setPrimaryColor(pal[index]);
+    }
+  }, [rangePicking, shadingRange, setShadingRange, setPrimaryColor]);
 
   const handleHSVChange = useCallback((field: 'h' | 's' | 'v', value: number) => {
     const newHsv = { ...hsvValues, [field]: value };
@@ -364,19 +385,60 @@ export const ColorPanel: React.FC = () => {
           </button>
         </div>
       </div>
-      <div style={{ padding: '4px 8px 8px', display: 'flex', flexWrap: 'wrap', gap: 2 }}>
-        {palette.map((color, i) => (
-          <div key={i}
-            onClick={() => setPrimaryColor(color)}
-            onContextMenu={(e) => { e.preventDefault(); removeFromPalette(i); }}
+
+      {/* Shading Range */}
+      <div style={{
+        padding: '4px 8px 0', fontSize: 10, color: '#888',
+        borderTop: '1px solid #3c3c3c', paddingTop: 6,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+      }}>
+        <span>Shade Range</span>
+        <div style={{ display: 'flex', gap: 2 }}>
+          <button onClick={() => setRangePicking(!rangePicking)}
             style={{
-              width: SWATCH_SIZE, height: SWATCH_SIZE,
-              backgroundColor: `rgba(${color.r},${color.g},${color.b},${(color.a ?? 255) / 255})`,
-              border: '1px solid #3c3c3c', borderRadius: 2, cursor: 'pointer',
-            }}
-            title={`RGB(${color.r},${color.g},${color.b}) - Right-click to remove`}
-          />
-        ))}
+              fontSize: 9, padding: '1px 4px',
+              background: rangePicking ? '#2a3a5a' : '#1e1e1e',
+              border: rangePicking ? '1px solid #4a9eff' : '1px solid #3c3c3c',
+              color: rangePicking ? '#4a9eff' : '#aaa',
+              cursor: 'pointer', borderRadius: 2,
+            }}>
+            {rangePicking ? 'Picking...' : 'Set'}
+          </button>
+          <button onClick={clearShadingRange}
+            style={{
+              fontSize: 9, padding: '1px 4px',
+              background: '#1e1e1e', border: '1px solid #3c3c3c',
+              color: '#aaa', cursor: 'pointer', borderRadius: 2,
+            }}>
+            Clear
+          </button>
+        </div>
+      </div>
+      <div style={{ padding: '0 8px 4px', fontSize: 9, color: '#555' }}>
+        {shadingRange
+          ? `Range: palette[${Math.min(shadingRange.start, shadingRange.end)}] → palette[${Math.max(shadingRange.start, shadingRange.end)}] (${Math.abs(shadingRange.end - shadingRange.start) + 1} colors)`
+          : rangePicking ? 'Click first color in palette' : 'Set range, then use Shade tool (H)'
+        }
+      </div>
+
+      <div style={{ padding: '4px 8px 8px', display: 'flex', flexWrap: 'wrap', gap: 2 }}>
+        {palette.map((color, i) => {
+          const inRange = shadingRange !== null && i >= Math.min(shadingRange.start, shadingRange.end) && i <= Math.max(shadingRange.start, shadingRange.end);
+          return (
+            <div key={i}
+              onClick={() => handlePaletteClick(i)}
+              onContextMenu={(e) => { e.preventDefault(); removeFromPalette(i); }}
+              style={{
+                width: SWATCH_SIZE, height: SWATCH_SIZE,
+                backgroundColor: `rgba(${color.r},${color.g},${color.b},${(color.a ?? 255) / 255})`,
+                border: inRange ? '2px solid #4a9eff' : '1px solid #3c3c3c',
+                borderRadius: 2, cursor: 'pointer',
+                boxShadow: inRange ? '0 0 4px rgba(74,158,255,0.5)' : 'none',
+              }}
+              title={`RGB(${color.r},${color.g},${color.b}) - ${inRange ? 'In shade range' : 'Right-click to remove'}`}
+            />
+          );
+        })}
       </div>
 
       {/* Recent Colors */}

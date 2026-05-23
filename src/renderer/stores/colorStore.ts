@@ -7,6 +7,7 @@ interface ColorState {
   secondaryColor: Color;
   palette: RGBA[];
   recentColors: RGBA[];
+  shadingRange: { start: number; end: number } | null;
 
   setPrimaryColor: (color: Partial<Color> | RGBA) => void;
   setSecondaryColor: (color: Partial<Color> | RGBA) => void;
@@ -16,6 +17,8 @@ interface ColorState {
   setPalette: (palette: RGBA[]) => void;
   setRecentColors: (colors: RGBA[]) => void;
   addRecentColor: (color: RGBA) => void;
+  setShadingRange: (start: number, end: number) => void;
+  clearShadingRange: () => void;
 }
 
 const DEFAULT_COLOR = rgbaToColor(0, 0, 0, 255);
@@ -44,6 +47,7 @@ export const useColorStore = create<ColorState>((set, get) => ({
   secondaryColor: DEFAULT_SECONDARY,
   palette: DEFAULT_PALETTE.map(c => ({ ...c })),
   recentColors: [],
+  shadingRange: null,
 
   setPrimaryColor: (color) => {
     if ('r' in color && 'g' in color && 'b' in color) {
@@ -80,4 +84,6 @@ export const useColorStore = create<ColorState>((set, get) => ({
     const filtered = recentColors.filter(c => !(c.r === color.r && c.g === color.g && c.b === color.b && c.a === color.a));
     set({ recentColors: [{ ...color }, ...filtered].slice(0, 20) });
   },
+  setShadingRange: (start, end) => set({ shadingRange: { start, end } }),
+  clearShadingRange: () => set({ shadingRange: null }),
 }));
