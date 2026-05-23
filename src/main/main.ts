@@ -50,8 +50,8 @@ function createWindow(): void {
     {
       label: 'Edit',
       submenu: [
-        { label: 'Undo', click: () => mainWindow?.webContents.send('menu-undo') },
-        { label: 'Redo', click: () => mainWindow?.webContents.send('menu-redo') },
+        { label: 'Undo', accelerator: 'CmdOrCtrl+Z', click: () => mainWindow?.webContents.send('menu-undo') },
+        { label: 'Redo', accelerator: 'CmdOrCtrl+Y', click: () => mainWindow?.webContents.send('menu-redo') },
         { type: 'separator' },
         { label: 'Cut', accelerator: 'CmdOrCtrl+X', role: 'cut' },
         { label: 'Copy', accelerator: 'CmdOrCtrl+C', role: 'copy' },
