@@ -13,6 +13,7 @@ function createWindow(): void {
     title: 'PixelForge',
     backgroundColor: '#1e1e1e',
     autoHideMenuBar: true,
+    icon: path.join(app.isPackaged ? process.resourcesPath : path.join(__dirname, '../../public'), 'icon.png'),
     webPreferences: {
       nodeIntegration: true,
       contextIsolation: false,
