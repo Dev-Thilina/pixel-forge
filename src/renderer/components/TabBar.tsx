@@ -1,7 +1,10 @@
 import React from 'react';
 import { useTabStore } from '@renderer/stores/tabStore';
+import { useTheme } from '@renderer/hooks/useTheme';
 
 export const TabBar: React.FC = () => {
+  const theme = useTheme();
+  const c = theme.colors;
   const tabs = useTabStore((s) => s.tabs);
   const activeTabId = useTabStore((s) => s.activeTabId);
   const switchTab = useTabStore((s) => s.switchTab);
@@ -10,20 +13,24 @@ export const TabBar: React.FC = () => {
   if (tabs.length === 0) return null;
 
   return (
-    <div style={{
-      display: 'flex',
-      backgroundColor: '#252526',
-      borderBottom: '1px solid #3c3c3c',
-      flexShrink: 0,
-      height: 32,
-      overflow: 'hidden',
-    }}>
+    <div
+      style={{
+        display: 'flex',
+        background: 'transparent',
+        borderBottom: `1px solid var(--border-color)`,
+        flexShrink: 0,
+        height: 48,
+        overflow: 'hidden',
+        padding: '0 12px',
+        gap: 8,
+        alignItems: 'center',
+      }}
+    >
       {tabs.map((tab) => (
         <div
           key={tab.id}
           onClick={() => switchTab(tab.id)}
           onMouseDown={(e) => {
-            // Middle-click to close
             if (e.button === 1) {
               e.preventDefault();
               closeTab(tab.id);
@@ -32,20 +39,22 @@ export const TabBar: React.FC = () => {
           style={{
             display: 'flex',
             alignItems: 'center',
-            gap: 6,
-            padding: '0 10px',
+            gap: 8,
+            padding: '0 14px',
             cursor: 'pointer',
-            backgroundColor: tab.id === activeTabId ? '#2d2d2d' : '#1e1e1e',
-            color: tab.id === activeTabId ? '#e0e0e0' : '#999',
+            background: tab.id === activeTabId ? 'var(--accent-muted)' : 'var(--bg-card)',
+            color: tab.id === activeTabId ? 'var(--text-primary)' : 'var(--text-muted)',
             fontSize: 12,
-            borderRight: '1px solid #3c3c3c',
-            borderTop: tab.id === activeTabId ? '2px solid #4a9eff' : '2px solid transparent',
+            border: `1px solid ${tab.id === activeTabId ? 'var(--border-active)' : 'var(--border-card)'}`,
+            borderRadius: 6,
             userSelect: 'none',
             whiteSpace: 'nowrap',
             minWidth: 0,
+            transition: 'background-color 0.1s, border-color 0.1s',
+            height: 34,
           }}
         >
-          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 120 }}>
+          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 140, fontWeight: 600 }}>
             {tab.name}
           </span>
           <button
@@ -56,19 +65,17 @@ export const TabBar: React.FC = () => {
             style={{
               background: 'none',
               border: 'none',
-              color: tab.id === activeTabId ? '#ccc' : '#777',
+              color: tab.id === activeTabId ? 'var(--text-secondary)' : 'var(--text-muted)',
               cursor: 'pointer',
               fontSize: 12,
-              padding: '0 2px',
+              padding: '0 4px',
               lineHeight: 1,
-              borderRadius: 2,
+              borderRadius: 4,
               flexShrink: 0,
             }}
-            onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#555'; }}
-            onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; }}
             title="Close"
           >
-            ✕
+            x
           </button>
         </div>
       ))}

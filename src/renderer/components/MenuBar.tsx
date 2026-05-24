@@ -3,12 +3,12 @@ import { useProjectStore, addLayer } from '@renderer/stores/projectStore';
 import { useViewportStore } from '@renderer/stores/viewportStore';
 import { useUIStore } from '@renderer/stores/uiStore';
 import { useSelectionStore } from '@renderer/stores/selectionStore';
-import { useHistoryStore, pushHistory, pushHistoryBefore, applyHistoryEntry } from '@renderer/stores/historyStore';
+import { useHistoryStore, pushHistoryBefore, applyHistoryEntry } from '@renderer/stores/historyStore';
 import { useTabStore } from '@renderer/stores/tabStore';
+import { useTheme } from '@renderer/hooks/useTheme';
 import { getEngine } from '@renderer/engine/RenderingEngine';
 import { serializeProject, deserializeProject, pixelsToPNGBlob, pixelsToJPEGBlob } from '@renderer/engine/FileSystem';
 import { clonePixelData, getPixelIndex } from '@shared/types';
-import type { RGBA } from '@shared/types';
 import { useColorStore } from '@renderer/stores/colorStore';
 import { duplicateLayer } from '@renderer/stores/projectStore';
 import { compositePixels } from '@shared/color';
@@ -24,9 +24,13 @@ interface MenuItem {
 }
 
 export const MenuBar: React.FC = () => {
+  const theme = useTheme();
+  const c = theme.colors;
   const [openMenu, setOpenMenu] = useState<string | null>(null);
   const [showNewDialog, setShowNewDialog] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const projectName = useProjectStore((s) => s.name);
+  const isDirty = useProjectStore((s) => s.isDirty);
 
   useEffect(() => {
     const handler = (e: MouseEvent) => {
@@ -38,15 +42,11 @@ export const MenuBar: React.FC = () => {
     return () => document.removeEventListener('mousedown', handler);
   }, [openMenu]);
 
-  // ─── Modals ───
-
   const handleNewProject = useCallback((name: string, w: number, h: number) => {
     useTabStore.getState().createNewTab(name, w, h);
     setShowNewDialog(false);
     setOpenMenu(null);
   }, []);
-
-  // ─── File Actions ───
 
   const newProject = useCallback(() => {
     setShowNewDialog(true);
@@ -143,8 +143,6 @@ export const MenuBar: React.FC = () => {
     setOpenMenu(null);
   }, []);
 
-  // ─── Edit Actions ───
-
   const undo = useCallback(() => {
     const entry = useHistoryStore.getState().undo();
     applyHistoryEntry(entry);
@@ -158,8 +156,6 @@ export const MenuBar: React.FC = () => {
     getEngine().markDirty();
     setOpenMenu(null);
   }, []);
-
-  // ─── Image Actions ───
 
   const flipHorizontal = useCallback(() => {
     const store = useProjectStore.getState();
@@ -195,7 +191,7 @@ export const MenuBar: React.FC = () => {
 
   const rotateCW = useCallback(() => {
     const store = useProjectStore.getState();
-    pushHistoryBefore('rotate', 'Rotate 90° CW');
+    pushHistoryBefore('rotate', 'Rotate 90 CW');
     const newLayers = store.layers.map(l => ({
       ...l,
       pixels: rotatePixels(l.pixels, l.width, l.height, 90),
@@ -209,7 +205,7 @@ export const MenuBar: React.FC = () => {
 
   const rotateCCW = useCallback(() => {
     const store = useProjectStore.getState();
-    pushHistoryBefore('rotate', 'Rotate 90° CCW');
+    pushHistoryBefore('rotate', 'Rotate 90 CCW');
     const newLayers = store.layers.map(l => ({
       ...l,
       pixels: rotatePixels(l.pixels, l.width, l.height, -90),
@@ -240,7 +236,6 @@ export const MenuBar: React.FC = () => {
     });
   }, []);
 
-  /** Nearest-neighbor image resize (scales pixels) */
   const resizeImage = useCallback(() => {
     const store = useProjectStore.getState();
     const w = parseInt(prompt('New width:', String(store.width)) || String(store.width));
@@ -268,14 +263,6 @@ export const MenuBar: React.FC = () => {
     useProjectStore.setState({ layers: newLayers, width: w, height: h, isDirty: true });
     getEngine().markDirty();
     setOpenMenu(null);
-    requestAnimationFrame(() => {
-      const canvas = document.querySelector('canvas');
-      if (canvas) {
-        const rect = canvas.getBoundingClientRect();
-        const p = useProjectStore.getState();
-        useViewportStore.getState().zoomToFit(p.width, p.height, rect.width, rect.height);
-      }
-    });
   }, []);
 
   const cropToSelection = useCallback(() => {
@@ -325,7 +312,7 @@ export const MenuBar: React.FC = () => {
     pushHistoryBefore('transform', 'Flatten image');
     const pixels = getEngine().getCompositePixels(store.layers, store.width, store.height);
     const flatLayer = {
-      id: 'flat-' + Date.now(),
+      id: `flat-${Date.now()}`,
       name: 'Flattened',
       width: store.width,
       height: store.height,
@@ -393,8 +380,8 @@ export const MenuBar: React.FC = () => {
     Image: [
       { label: 'Flip Horizontal', action: flipHorizontal },
       { label: 'Flip Vertical', action: flipVertical },
-      { label: 'Rotate 90° CW', action: rotateCW },
-      { label: 'Rotate 90° CCW', action: rotateCCW },
+      { label: 'Rotate 90 CW', action: rotateCW },
+      { label: 'Rotate 90 CCW', action: rotateCCW },
       { label: '', divider: true },
       { label: 'Resize Canvas...', action: resizeCanvas },
       { label: 'Resize Image...', action: resizeImage },
@@ -405,7 +392,7 @@ export const MenuBar: React.FC = () => {
       { label: 'Duplicate Layer', action: () => {
         const id = useProjectStore.getState().currentLayerId;
         if (id) duplicateLayer(id);
-      }},
+      } },
       { label: 'Merge Down', action: mergeDown },
       { label: 'Flatten Image', action: flattenImage },
     ],
@@ -422,70 +409,95 @@ export const MenuBar: React.FC = () => {
           useViewportStore.getState().zoomToFit(project.width, project.height, rect.width, rect.height);
         }
       }, shortcut: 'Ctrl+9' },
+      { label: '', divider: true },
+      { label: 'Theme: Dark', action: () => useUIStore.getState().setTheme('dark') },
+      { label: 'Theme: Light', action: () => useUIStore.getState().setTheme('light') },
+      { label: 'Theme: Nord', action: () => useUIStore.getState().setTheme('nord') },
+      { label: 'Theme: Dracula', action: () => useUIStore.getState().setTheme('dracula') },
     ],
   };
 
   return (
     <>
-      <NewProjectDialog
-        open={showNewDialog}
-        onConfirm={handleNewProject}
-        onCancel={() => setShowNewDialog(false)}
-      />
+      <NewProjectDialog open={showNewDialog} onConfirm={handleNewProject} onCancel={() => setShowNewDialog(false)} />
       <div
         ref={menuRef}
         style={{
-          height: 28,
-          backgroundColor: '#2d2d2d',
+          height: 60,
+          padding: '0 16px',
+          background: 'var(--surface-panel)',
           display: 'flex',
           alignItems: 'center',
-          borderBottom: '1px solid #3c3c3c',
+          borderBottom: `1px solid var(--border-color)`,
           userSelect: 'none',
           flexShrink: 0,
+          gap: 6,
         }}
       >
+        <div style={{ display: 'flex', flexDirection: 'column', marginRight: 14 }}>
+          <span style={{ fontSize: 16, fontWeight: 700, letterSpacing: '0.08em', color: 'var(--text-primary)' }}>PIXELFORGE</span>
+          <span style={{ fontSize: 10, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.14em' }}>Pixel craft workspace</span>
+        </div>
         {Object.entries(menuItems).map(([name, items]) => (
-          <div key={name} style={{ position: 'relative' }}
-            onMouseEnter={() => openMenu && setOpenMenu(name)}
-          >
+          <div key={name} style={{ position: 'relative' }} onMouseEnter={() => openMenu && setOpenMenu(name)}>
             <button
               onClick={() => setOpenMenu(openMenu === name ? null : name)}
               style={{
-                padding: '4px 10px',
-                background: 'transparent',
-                border: 'none',
-                color: openMenu === name ? '#fff' : '#bbb',
+                padding: '10px 14px',
+                background: openMenu === name ? 'var(--accent-muted)' : 'var(--bg-card)',
+                border: `1px solid ${openMenu === name ? 'var(--border-active)' : 'var(--border-card)'}`,
+                borderRadius: 6,
+                color: openMenu === name ? 'var(--text-primary)' : 'var(--text-secondary)',
                 cursor: 'pointer',
                 fontSize: 12,
+                fontWeight: 600,
               }}
-              onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#3c3c3c'; }}
-              onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; }}
             >
               {name}
             </button>
             {openMenu === name && (
-              <div style={{
-                position: 'absolute', top: '100%', left: 0,
-                backgroundColor: '#2d2d2d', border: '1px solid #3c3c3c',
-                minWidth: 200, zIndex: 1000, boxShadow: '0 4px 12px rgba(0,0,0,0.4)',
-              }}>
+              <div
+                style={{
+                  position: 'absolute',
+                  top: 'calc(100% + 10px)',
+                  left: 0,
+                  background: 'var(--bg-tertiary)',
+                  border: `1px solid var(--border-color)`,
+                  borderRadius: 8,
+                  minWidth: 230,
+                  zIndex: 1000,
+                  boxShadow: `0 18px 48px var(--shadow-color)`,
+                  backdropFilter: 'blur(16px)',
+                  overflow: 'hidden',
+                  padding: 6,
+                }}
+              >
                 {items.map((item, i) =>
                   item.divider ? (
-                    <div key={i} style={{ height: 1, backgroundColor: '#3c3c3c', margin: '4px 0' }} />
+                    <div key={i} style={{ height: 1, backgroundColor: 'var(--border-card)', margin: '6px 8px' }} />
                   ) : (
                     <button
                       key={i}
                       onClick={item.action}
                       style={{
-                        width: '100%', padding: '4px 12px', background: 'transparent',
-                        border: 'none', color: '#ccc', cursor: 'pointer', fontSize: 12,
-                        textAlign: 'left', display: 'flex', justifyContent: 'space-between',
+                        width: '100%',
+                        padding: '10px 12px',
+                        background: 'transparent',
+                        border: 'none',
+                        color: 'var(--text-primary)',
+                        cursor: 'pointer',
+                        fontSize: 12,
+                        textAlign: 'left',
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        borderRadius: 6,
+                        alignItems: 'center',
                       }}
-                      onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#094771'; }}
+                      onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'var(--bg-hover)'; }}
                       onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; }}
                     >
                       <span>{item.label}</span>
-                      {item.shortcut && <span style={{ color: '#666', fontSize: 11 }}>{item.shortcut}</span>}
+                      {item.shortcut && <span style={{ color: 'var(--text-muted)', fontSize: 11 }}>{item.shortcut}</span>}
                     </button>
                   )
                 )}
@@ -493,16 +505,27 @@ export const MenuBar: React.FC = () => {
             )}
           </div>
         ))}
-        <span style={{ marginLeft: 'auto', paddingRight: 12, fontSize: 12, color: '#666' }}>
-          {useProjectStore.getState().name}
-          {useProjectStore.getState().isDirty ? ' •' : ''}
-        </span>
+        <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 10 }}>
+          <span className="metric-chip">{projectName}</span>
+          <span
+            style={{
+              padding: '6px 10px',
+              borderRadius: 6,
+              background: isDirty ? 'var(--warning-color)' : 'var(--bg-card)',
+              color: isDirty ? '#15181c' : 'var(--text-muted)',
+              fontSize: 11,
+              fontWeight: 700,
+              letterSpacing: '0.06em',
+              textTransform: 'uppercase',
+            }}
+          >
+            {isDirty ? 'Unsaved' : 'Saved'}
+          </span>
+        </div>
       </div>
     </>
   );
 };
-
-// ─── Pixel Helpers ───
 
 function flipPixels(pixels: Uint8ClampedArray, width: number, height: number, dir: 'horizontal' | 'vertical'): Uint8ClampedArray {
   const result = new Uint8ClampedArray(pixels);
@@ -513,9 +536,9 @@ function flipPixels(pixels: Uint8ClampedArray, width: number, height: number, di
       const srcI = getPixelIndex(srcX, srcY, width);
       const dstI = getPixelIndex(x, y, width);
       result[dstI] = pixels[srcI];
-      result[dstI+1] = pixels[srcI+1];
-      result[dstI+2] = pixels[srcI+2];
-      result[dstI+3] = pixels[srcI+3];
+      result[dstI + 1] = pixels[srcI + 1];
+      result[dstI + 2] = pixels[srcI + 2];
+      result[dstI + 3] = pixels[srcI + 3];
     }
   }
   return result;
@@ -530,16 +553,17 @@ function flipLayerRegion(pixels: Uint8ClampedArray, cw: number, sel: { x: number
       const srcI = getPixelIndex(sel.x + srcRelX, sel.y + srcRelY, cw);
       const dstI = getPixelIndex(sel.x + x, sel.y + y, cw);
       result[dstI] = pixels[srcI];
-      result[dstI+1] = pixels[srcI+1];
-      result[dstI+2] = pixels[srcI+2];
-      result[dstI+3] = pixels[srcI+3];
+      result[dstI + 1] = pixels[srcI + 1];
+      result[dstI + 2] = pixels[srcI + 2];
+      result[dstI + 3] = pixels[srcI + 3];
     }
   }
   return result;
 }
 
 function rotatePixels(pixels: Uint8ClampedArray, width: number, height: number, angle: 90 | -90): Uint8ClampedArray {
-  const nw = height, nh = width;
+  const nw = height;
+  const nh = width;
   const result = new Uint8ClampedArray(nw * nh * 4);
   for (let y = 0; y < nh; y++) {
     for (let x = 0; x < nw; x++) {
@@ -548,9 +572,9 @@ function rotatePixels(pixels: Uint8ClampedArray, width: number, height: number, 
       const srcI = getPixelIndex(srcX, srcY, width);
       const dstI = getPixelIndex(x, y, nw);
       result[dstI] = pixels[srcI];
-      result[dstI+1] = pixels[srcI+1];
-      result[dstI+2] = pixels[srcI+2];
-      result[dstI+3] = pixels[srcI+3];
+      result[dstI + 1] = pixels[srcI + 1];
+      result[dstI + 2] = pixels[srcI + 2];
+      result[dstI + 3] = pixels[srcI + 3];
     }
   }
   return result;

@@ -1,10 +1,70 @@
 import React, { useState, useCallback } from 'react';
 import { useProjectStore, addLayer, removeLayer, updateLayer, reorderLayer, duplicateLayer } from '@renderer/stores/projectStore';
 import { pushHistory } from '@renderer/stores/historyStore';
-import { BLEND_MODES, BLEND_MODE_LABELS } from '@shared/types';
-import type { BlendMode } from '@shared/types';
+import { useTheme } from '@renderer/hooks/useTheme';
+
+// Icons
+const EyeIcon = () => (
+  <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
+    <circle cx="12" cy="12" r="3" />
+  </svg>
+);
+
+const EyeOffIcon = () => (
+  <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68M6.61 6.61A13.52 13.52 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61M2 2l20 20" />
+  </svg>
+);
+
+const LockIcon = () => (
+  <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
+    <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+  </svg>
+);
+
+const UnlockIcon = () => (
+  <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
+    <path d="M7 11V7a5 5 0 0 1 9.9-1" />
+  </svg>
+);
+
+const ArrowUpIcon = () => (
+  <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+    <path d="m18 15-6-6-6 6" />
+  </svg>
+);
+
+const ArrowDownIcon = () => (
+  <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+    <path d="m6 9 6 6 6-6" />
+  </svg>
+);
+
+const PlusIcon = () => (
+  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M5 12h14M12 5v14" />
+  </svg>
+);
+
+const CopyIcon = () => (
+  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+  </svg>
+);
+
+const TrashIcon = () => (
+  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2M10 11v6M14 11v6" />
+  </svg>
+);
 
 export const LayerPanel: React.FC = () => {
+  const theme = useTheme();
+  const c = theme.colors;
   const layers = useProjectStore((s) => s.layers);
   const currentLayerId = useProjectStore((s) => s.currentLayerId);
   const setCurrentLayerId = useProjectStore((s) => s.setCurrentLayerId);
@@ -30,237 +90,155 @@ export const LayerPanel: React.FC = () => {
     }
   }, [currentLayerId]);
 
-  const handleVisibility = useCallback((layerId: string, visible: boolean) => {
-    updateLayer(layerId, { visible });
-  }, []);
-
-  const handleLock = useCallback((layerId: string, locked: boolean) => {
-    updateLayer(layerId, { locked });
-  }, []);
-
-  const handleBlendMode = useCallback((layerId: string, blendMode: BlendMode) => {
-    updateLayer(layerId, { blendMode });
-  }, []);
-
-  const handleOpacity = useCallback((layerId: string, opacity: number) => {
-    updateLayer(layerId, { opacity });
-  }, []);
-
-  const handleRename = useCallback((layerId: string) => {
-    const layer = layers.find(l => l.id === layerId);
-    if (layer) {
-      setEditingId(layerId);
-      setEditName(layer.name);
-    }
-  }, [layers]);
-
-  const handleRenameSubmit = useCallback((layerId: string) => {
-    if (editName.trim()) {
-      updateLayer(layerId, { name: editName.trim() });
-    }
-    setEditingId(null);
-  }, [editName]);
-
-  // Sort layers by index descending (top layer first)
   const sortedLayers = [...layers].sort((a, b) => b.index - a.index);
 
-  const handleMoveUp = useCallback((layerId: string) => {
-    const layer = layers.find(l => l.id === layerId);
-    if (layer && layer.index < layers.length - 1) {
-      reorderLayer(layerId, layer.index + 1);
-      pushHistory('layer_reorder', 'Reorder layer');
-    }
-  }, [layers]);
-
-  const handleMoveDown = useCallback((layerId: string) => {
-    const layer = layers.find(l => l.id === layerId);
-    if (layer && layer.index > 0) {
-      reorderLayer(layerId, layer.index - 1);
-      pushHistory('layer_reorder', 'Reorder layer');
-    }
-  }, [layers]);
-
   return (
-    <div style={{
-      width: 240,
-      backgroundColor: '#252526',
-      borderLeft: '1px solid #3c3c3c',
-      display: 'flex',
-      flexDirection: 'column',
-      userSelect: 'none',
-    }}>
-      <div style={{
-        padding: '6px 8px',
-        fontSize: 11,
-        fontWeight: 600,
-        color: '#888',
-        textTransform: 'uppercase',
-        letterSpacing: 1,
-        borderBottom: '1px solid #3c3c3c',
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-      }}>
-        Layers
-        <div style={{ display: 'flex', gap: 4 }}>
-          <button onClick={handleAdd} style={smallBtnStyle} title="Add layer">+</button>
-          <button onClick={handleDuplicate} style={smallBtnStyle} title="Duplicate layer">⧉</button>
-          <button onClick={handleDelete} style={smallBtnStyle} title="Delete layer">−</button>
+    <div className="panel" style={{ width: 252, display: 'flex', flexDirection: 'column', overflow: 'hidden', flex: 1 }}>
+      <div className="panel-section" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div>
+          <div className="panel-title" style={{ marginBottom: 4 }}>Layers</div>
+          <div style={{ color: c.textMuted, fontSize: 11 }}>Stacking & order</div>
+        </div>
+        <div style={{ display: 'flex', gap: 6 }}>
+          <button className="soft-button" onClick={handleAdd} style={miniActionStyle} title="New Layer">
+            <PlusIcon />
+          </button>
+          <button className="soft-button" onClick={handleDuplicate} style={miniActionStyle} title="Duplicate Layer">
+            <CopyIcon />
+          </button>
+          <button className="soft-button" onClick={handleDelete} style={miniActionStyle} title="Delete Layer" disabled={layers.length <= 1}>
+            <TrashIcon />
+          </button>
         </div>
       </div>
 
-      <div style={{ flex: 1, overflowY: 'auto' }}>
+      <div style={{ flex: 1, overflowY: 'auto', padding: '0 12px 12px', display: 'flex', flexDirection: 'column', gap: 8 }}>
         {sortedLayers.map((layer) => (
           <div
             key={layer.id}
             onClick={() => setCurrentLayerId(layer.id)}
             style={{
-              padding: '4px 8px',
+              padding: '8px 10px',
               cursor: 'pointer',
-              backgroundColor: layer.id === currentLayerId ? '#2a3d5a' : 'transparent',
-              borderBottom: '1px solid #2d2d2d',
+              background: layer.id === currentLayerId ? 'var(--accent-muted)' : 'var(--bg-card)',
+              border: `1px solid ${layer.id === currentLayerId ? 'var(--border-active)' : 'var(--border-card)'}`,
+              borderRadius: 6,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 8,
+              transition: 'background-color 0.15s, border-color 0.15s',
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 2 }}>
-              {/* Visibility toggle */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flex: 1, minWidth: 0 }}>
               <button
-                onClick={(e) => { e.stopPropagation(); handleVisibility(layer.id, !layer.visible); }}
-                style={{
-                  ...iconBtnStyle,
-                  opacity: layer.visible ? 1 : 0.4,
-                  fontSize: 12,
-                }}
-                title={layer.visible ? 'Hide layer' : 'Show layer'}
+                onClick={(e) => { e.stopPropagation(); updateLayer(layer.id, { visible: !layer.visible }); }}
+                className="soft-button"
+                style={iconButtonStyle}
+                title={layer.visible ? "Hide Layer" : "Show Layer"}
               >
-                {layer.visible ? '👁' : '👁‍🗨'}
+                {layer.visible ? <EyeIcon /> : <EyeOffIcon />}
               </button>
-
-              {/* Lock toggle */}
               <button
-                onClick={(e) => { e.stopPropagation(); handleLock(layer.id, !layer.locked); }}
-                style={{
-                  ...iconBtnStyle,
-                  opacity: layer.locked ? 1 : 0.4,
-                  fontSize: 12,
-                }}
-                title={layer.locked ? 'Unlock layer' : 'Lock layer'}
+                onClick={(e) => { e.stopPropagation(); updateLayer(layer.id, { locked: !layer.locked }); }}
+                className="soft-button"
+                style={iconButtonStyle}
+                title={layer.locked ? "Unlock Layer" : "Lock Layer"}
               >
-                {layer.locked ? '🔒' : '🔓'}
+                {layer.locked ? <LockIcon /> : <UnlockIcon />}
               </button>
-
-              {/* Layer name */}
+              
               {editingId === layer.id ? (
                 <input
                   autoFocus
                   value={editName}
                   onChange={(e) => setEditName(e.target.value)}
-                  onBlur={() => handleRenameSubmit(layer.id)}
-                  onKeyDown={(e) => e.key === 'Enter' && handleRenameSubmit(layer.id)}
-                  onClick={(e) => e.stopPropagation()}
-                  style={{
-                    flex: 1,
-                    background: '#1a1a1a',
-                    border: '1px solid #4a9eff',
-                    color: '#ccc',
-                    fontSize: 12,
-                    padding: '1px 4px',
-                    outline: 'none',
+                  onBlur={() => {
+                    if (editName.trim()) updateLayer(layer.id, { name: editName.trim() });
+                    setEditingId(null);
                   }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      if (editName.trim()) updateLayer(layer.id, { name: editName.trim() });
+                      setEditingId(null);
+                    }
+                  }}
+                  onClick={(e) => e.stopPropagation()}
+                  className="field"
+                  style={{ padding: '4px 6px', fontSize: 12 }}
                 />
               ) : (
                 <span
-                  style={{ flex: 1, fontSize: 12, color: '#ccc', cursor: 'pointer' }}
-                  onDoubleClick={() => handleRename(layer.id)}
+                  style={{
+                    flex: 1,
+                    fontWeight: layer.id === currentLayerId ? 600 : 400,
+                    fontSize: 12,
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                    color: layer.id === currentLayerId ? c.textPrimary : c.textSecondary,
+                  }}
+                  onDoubleClick={() => {
+                    setEditingId(layer.id);
+                    setEditName(layer.name);
+                  }}
+                  title="Double-click to rename"
                 >
                   {layer.name}
                 </span>
               )}
-
-              {/* Reorder buttons */}
-              <button onClick={(e) => { e.stopPropagation(); handleMoveUp(layer.id); }} style={iconBtnStyle} title="Move up">↑</button>
-              <button onClick={(e) => { e.stopPropagation(); handleMoveDown(layer.id); }} style={iconBtnStyle} title="Move down">↓</button>
             </div>
 
-            {/* Opacity slider */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 2 }}>
-              <span style={{ fontSize: 10, color: '#888', width: 16 }}>Op</span>
-              <input
-                type="range"
-                min={0}
-                max={255}
-                value={layer.opacity}
-                onChange={(e) => handleOpacity(layer.id, Number(e.target.value))}
-                onClick={(e) => e.stopPropagation()}
-                style={{ flex: 1, height: 14 }}
-              />
-              <span style={{ fontSize: 10, color: '#888', width: 28 }}>{Math.round(layer.opacity / 2.55)}%</span>
-            </div>
-
-            {/* Blend mode selector */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <span style={{ fontSize: 10, color: '#888', width: 16 }}>Bl</span>
-              <select
-                value={layer.blendMode}
-                onChange={(e) => handleBlendMode(layer.id, e.target.value as BlendMode)}
-                onClick={(e) => e.stopPropagation()}
-                style={{
-                  flex: 1,
-                  background: '#1e1e1e',
-                  border: '1px solid #3c3c3c',
-                  color: '#ccc',
-                  fontSize: 10,
-                  padding: '1px 2px',
-                  outline: 'none',
-                }}
+            <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
+              <button
+                className="soft-button"
+                onClick={(e) => { e.stopPropagation(); reorderLayer(layer.id, layer.index + 1); }}
+                style={arrowButtonStyle}
+                disabled={layer.index >= layers.length - 1}
+                title="Move Up"
               >
-                {BLEND_MODES.map((mode) => (
-                  <option key={mode} value={mode}>{BLEND_MODE_LABELS[mode]}</option>
-                ))}
-              </select>
+                <ArrowUpIcon />
+              </button>
+              <button
+                className="soft-button"
+                onClick={(e) => { e.stopPropagation(); reorderLayer(layer.id, layer.index - 1); }}
+                style={arrowButtonStyle}
+                disabled={layer.index <= 0}
+                title="Move Down"
+              >
+                <ArrowDownIcon />
+              </button>
             </div>
           </div>
         ))}
       </div>
 
-      <div style={{
-        padding: '4px 8px',
-        fontSize: 10,
-        color: '#666',
-        borderTop: '1px solid #3c3c3c',
-        textAlign: 'center',
-      }}>
+      <div className="panel-section" style={{ textAlign: 'center', color: c.textMuted, fontSize: 11, padding: 8 }}>
         {layers.length} layer{layers.length !== 1 ? 's' : ''}
       </div>
     </div>
   );
 };
 
-const smallBtnStyle: React.CSSProperties = {
-  width: 20,
-  height: 20,
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  border: '1px solid #3c3c3c',
-  borderRadius: 3,
-  backgroundColor: 'transparent',
-  color: '#aaa',
-  cursor: 'pointer',
-  fontSize: 12,
+const miniActionStyle: React.CSSProperties = {
+  width: 26,
+  height: 26,
+  borderRadius: 8,
   padding: 0,
-  lineHeight: 1,
 };
 
-const iconBtnStyle: React.CSSProperties = {
-  width: 18,
-  height: 18,
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  border: 'none',
-  backgroundColor: 'transparent',
-  color: '#888',
-  cursor: 'pointer',
-  fontSize: 11,
+const iconButtonStyle: React.CSSProperties = {
+  width: 24,
+  height: 24,
+  borderRadius: 6,
   padding: 0,
+  flexShrink: 0,
+};
+
+const arrowButtonStyle: React.CSSProperties = {
+  width: 22,
+  height: 22,
+  borderRadius: 6,
+  padding: 0,
+  flexShrink: 0,
 };

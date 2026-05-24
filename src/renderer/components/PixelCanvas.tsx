@@ -6,11 +6,14 @@ import { useUIStore } from '@renderer/stores/uiStore';
 import { useSelectionStore } from '@renderer/stores/selectionStore';
 import { getEngine } from '@renderer/engine/RenderingEngine';
 import { useColorStore } from '@renderer/stores/colorStore';
+import { useTheme } from '@renderer/hooks/useTheme';
 import type { ToolPointerEvent, PixelData } from '@shared/types';
 import { clonePixelData, getPixelIndex } from '@shared/types';
 import { pushHistory } from '@renderer/stores/historyStore';
 
 export const PixelCanvas: React.FC = () => {
+  const theme = useTheme();
+  const c = theme.colors;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const animFrameRef = useRef<number>(0);
@@ -288,29 +291,28 @@ export const PixelCanvas: React.FC = () => {
   }, []);
 
   return (
-    <div
-      ref={containerRef}
-      style={{
-        flex: 1,
-        overflow: 'hidden',
-        position: 'relative',
-        backgroundColor: '#1a1a1a',
-        cursor: 'crosshair',
-      }}
-    >
-      <canvas
-        ref={canvasRef}
+    <div className="canvas-card panel">
+      <div
+        ref={containerRef}
+        className="canvas-frame"
         style={{
-          width: '100%',
-          height: '100%',
-          display: 'block',
+          cursor: 'crosshair',
         }}
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerUp}
-        onWheel={handleWheel}
-        onContextMenu={handleContextMenu}
-      />
+      >
+        <canvas
+          ref={canvasRef}
+          style={{
+            width: '100%',
+            height: '100%',
+            display: 'block',
+          }}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          onWheel={handleWheel}
+          onContextMenu={handleContextMenu}
+        />
+      </div>
     </div>
   );
 };

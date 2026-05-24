@@ -1,13 +1,15 @@
 import { create } from 'zustand';
+import type { ThemeId } from '@renderer/styles/themes';
 
 interface UIState {
   showGrid: boolean;
-  gridSize: number; // visual grid cell size in pixels (at 1x zoom)
+  gridSize: number;
   showCheckerboard: boolean;
   statusText: string;
   cursorPosition: string;
   canvasSizeText: string;
   zoomText: string;
+  theme: ThemeId;
 
   toggleGrid: () => void;
   setGridSize: (size: number) => void;
@@ -17,16 +19,18 @@ interface UIState {
   setCursorPosition: (text: string) => void;
   setCanvasSizeText: (text: string) => void;
   setZoomText: (text: string) => void;
+  setTheme: (theme: ThemeId) => void;
 }
 
 export const useUIStore = create<UIState>((set) => ({
   showGrid: true,
-  gridSize: 1, // 1 pixel grid lines at 1x zoom
+  gridSize: 1,
   showCheckerboard: true,
   statusText: 'Ready',
   cursorPosition: '',
   canvasSizeText: '',
   zoomText: '100%',
+  theme: 'dark',
 
   toggleGrid: () => set((s) => ({ showGrid: !s.showGrid })),
   setGridSize: (size) => set({ gridSize: Math.max(1, size) }),
@@ -36,4 +40,5 @@ export const useUIStore = create<UIState>((set) => ({
   setCursorPosition: (text) => set({ cursorPosition: text }),
   setCanvasSizeText: (text) => set({ canvasSizeText: text }),
   setZoomText: (text) => set({ zoomText: text }),
+  setTheme: (theme) => set({ theme }),
 }));

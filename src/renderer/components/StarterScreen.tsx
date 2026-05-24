@@ -3,6 +3,7 @@ import { NewProjectDialog } from './NewProjectDialog';
 import { openFileDialog, readProjectFile } from '@renderer/systems/IPC';
 import { deserializeProject } from '@renderer/engine/FileSystem';
 import { useTabStore } from '@renderer/stores/tabStore';
+import { useTheme } from '@renderer/hooks/useTheme';
 
 const RECENT_KEY = 'pixelforge_recent_projects';
 
@@ -15,9 +16,8 @@ interface RecentProject {
 }
 
 function getRecentProjects(): RecentProject[] {
-  try {
-    return JSON.parse(localStorage.getItem(RECENT_KEY) || '[]');
-  } catch { return []; }
+  try { return JSON.parse(localStorage.getItem(RECENT_KEY) || '[]'); }
+  catch { return []; }
 }
 
 function addRecentProject(project: RecentProject): void {
@@ -26,11 +26,23 @@ function addRecentProject(project: RecentProject): void {
   localStorage.setItem(RECENT_KEY, JSON.stringify(list.slice(0, 10)));
 }
 
-interface StarterScreenProps {
-  onOpenProject?: () => void;
-}
+// Icons
+const NewProjectIcon = () => (
+  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+    <path d="M14 2v6h6M12 18v-6M9 15h6" />
+  </svg>
+);
 
-export const StarterScreen: React.FC<StarterScreenProps> = ({ onOpenProject }) => {
+const OpenFolderIcon = () => (
+  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
+  </svg>
+);
+
+export const StarterScreen: React.FC = () => {
+  const theme = useTheme();
+  const c = theme.colors;
   const [showNewDialog, setShowNewDialog] = useState(false);
   const [recent, setRecent] = useState<RecentProject[]>([]);
 
@@ -41,28 +53,39 @@ export const StarterScreen: React.FC<StarterScreenProps> = ({ onOpenProject }) =
     setShowNewDialog(false);
   }, []);
 
+  const openProjectFromResponse = useCallback((buffer: ArrayBuffer, filePath: string) => {
+    const project = deserializeProject(buffer);
+    if (!project) {
+      alert('Invalid project file.');
+      return;
+    }
+    useTabStore.getState().openFileInTab(filePath, {
+      name: project.metadata.name,
+      width: project.width,
+      height: project.height,
+      layers: project.layers,
+      palette: project.palette,
+      currentLayerId: project.currentLayerId,
+      metadata: project.metadata,
+    });
+    addRecentProject({
+      name: project.metadata.name,
+      path: filePath,
+      openedAt: new Date().toISOString(),
+      width: project.width,
+      height: project.height,
+    });
+  }, []);
+
   const handleOpen = useCallback(async () => {
     try {
       const response = await openFileDialog();
       if (!response) return;
-      const { buffer, filePath } = response;
-      const project = deserializeProject(buffer);
-      if (project) {
-        useTabStore.getState().openFileInTab(filePath, {
-          name: project.metadata.name,
-          width: project.width,
-          height: project.height,
-          layers: project.layers,
-          palette: project.palette,
-          currentLayerId: project.currentLayerId,
-          metadata: project.metadata,
-        });
-        addRecentProject({ name: project.metadata.name, path: filePath, openedAt: new Date().toISOString(), width: project.width, height: project.height });
-      } else {
-        alert('Invalid project file.');
-      }
-    } catch (err) { console.error('Open failed:', err); }
-  }, []);
+      openProjectFromResponse(response.buffer, response.filePath);
+    } catch (err) {
+      console.error('Open failed:', err);
+    }
+  }, [openProjectFromResponse]);
 
   const handleRecentClick = useCallback(async (recentProject: RecentProject) => {
     try {
@@ -71,96 +94,85 @@ export const StarterScreen: React.FC<StarterScreenProps> = ({ onOpenProject }) =
         alert('Could not open recent project. The file may have been moved or deleted.');
         return;
       }
-      const { buffer, filePath } = response;
-      const project = deserializeProject(buffer);
-      if (project) {
-        useTabStore.getState().openFileInTab(filePath, {
-          name: project.metadata.name,
-          width: project.width,
-          height: project.height,
-          layers: project.layers,
-          palette: project.palette,
-          currentLayerId: project.currentLayerId,
-          metadata: project.metadata,
-        });
-        addRecentProject({ name: project.metadata.name, path: filePath, openedAt: new Date().toISOString(), width: project.width, height: project.height });
-      } else {
-        alert('Invalid project file.');
-      }
-    } catch (err) { console.error('Open recent failed:', err); }
-  }, []);
+      openProjectFromResponse(response.buffer, response.filePath);
+    } catch (err) {
+      console.error('Open recent failed:', err);
+    }
+  }, [openProjectFromResponse]);
 
   return (
-    <div style={{
-      position: 'fixed', inset: 0,
-      backgroundColor: '#1e1e1e',
-      display: 'flex', flexDirection: 'column',
-      alignItems: 'center', justifyContent: 'center',
-      zIndex: 5000,
-    }}>
+    <div className="starter-screen">
       <NewProjectDialog open={showNewDialog} onConfirm={handleNew} onCancel={() => setShowNewDialog(false)} />
 
-      <div style={{ fontSize: 36, fontWeight: 700, color: '#4a9eff', marginBottom: 8, letterSpacing: 2 }}>
-        PixelForge
-      </div>
-      <div style={{ fontSize: 13, color: '#666', marginBottom: 40 }}>
-        Pixel Art Editor
-      </div>
-
-      <div style={{ display: 'flex', gap: 16, marginBottom: 40 }}>
-        <button onClick={() => setShowNewDialog(true)} style={bigBtnStyle}>
-          <div style={{ fontSize: 28, marginBottom: 4 }}>+</div>
-          <div>New Project</div>
-        </button>
-        <button onClick={handleOpen} style={bigBtnStyle}>
-          <div style={{ fontSize: 28, marginBottom: 4 }}>📂</div>
-          <div>Open Project</div>
-        </button>
-      </div>
-
-      {recent.length > 0 && (
-        <div style={{ maxWidth: 400, width: '100%' }}>
-          <div style={{ fontSize: 11, color: '#888', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 8 }}>
-            Recent Projects
-          </div>
-          {recent.slice(0, 5).map((proj, i) => (
-            <div
-              key={i}
-              onClick={() => handleRecentClick(proj)}
-              style={{
-                padding: '8px 12px',
-                cursor: 'pointer',
-                borderRadius: 4,
-                display: 'flex', justifyContent: 'space-between',
-                alignItems: 'center',
-              }}
-              onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#2a2a2a'; }}
-              onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; }}
-            >
-              <div>
-                <div style={{ color: '#ccc', fontSize: 13 }}>{proj.name}</div>
-                <div style={{ color: '#666', fontSize: 10 }}>{proj.width}×{proj.height}</div>
-              </div>
-              <div style={{ color: '#666', fontSize: 10 }}>
-                {new Date(proj.openedAt).toLocaleDateString()}
-              </div>
+      <div className="starter-card panel">
+        <div className="starter-hero">
+          <div style={{ maxWidth: 520 }}>
+            <div className="panel-title" style={{ marginBottom: 14, color: c.accent }}>PixelForge</div>
+            <div style={{ fontSize: 40, lineHeight: 1.05, fontWeight: 800, letterSpacing: '-0.04em', marginBottom: 14 }}>
+              Create beautiful pixel art.
             </div>
-          ))}
+            <div style={{ fontSize: 14, color: c.textSecondary, maxWidth: 380, marginBottom: 28 }}>
+              A premium, lightweight editor for designing sprites, tiles, and pixel art assets.
+            </div>
+
+            <div className="starter-grid">
+              <button className="soft-button starter-action" onClick={() => setShowNewDialog(true)}>
+                <span className="starter-action-icon">
+                  <NewProjectIcon />
+                </span>
+                <div>
+                  <div style={{ fontSize: 18, fontWeight: 700, color: c.textPrimary, marginBottom: 4 }}>New project</div>
+                  <div style={{ color: c.textMuted, fontSize: 12 }}>Create a blank canvas.</div>
+                </div>
+              </button>
+              <button className="soft-button starter-action" onClick={handleOpen}>
+                <span className="starter-action-icon">
+                  <OpenFolderIcon />
+                </span>
+                <div>
+                  <div style={{ fontSize: 18, fontWeight: 700, color: c.textPrimary, marginBottom: 4 }}>Open project</div>
+                  <div style={{ color: c.textMuted, fontSize: 12 }}>Load an existing file.</div>
+                </div>
+              </button>
+            </div>
+          </div>
+
         </div>
-      )}
+
+        <div className="starter-sidebar">
+          <div className="panel-title" style={{ marginBottom: 14 }}>Recent Sessions</div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            {recent.length > 0 ? recent.slice(0, 6).map((proj, i) => (
+              <button
+                key={i}
+                className="soft-button"
+                onClick={() => handleRecentClick(proj)}
+                style={{ width: '100%', justifyContent: 'space-between', padding: 14, textAlign: 'left' }}
+              >
+                <div>
+                  <div style={{ color: c.textPrimary, fontWeight: 600 }}>{proj.name}</div>
+                  <div style={{ color: c.textMuted, fontSize: 11 }}>{proj.width} x {proj.height}</div>
+                </div>
+                <div style={{ color: c.textMuted, fontSize: 11 }}>
+                  {new Date(proj.openedAt).toLocaleDateString()}
+                </div>
+              </button>
+            )) : (
+              <div
+                style={{
+                  borderRadius: 8,
+                  padding: 18,
+                  border: `1px dashed ${c.border}`,
+                  color: c.textMuted,
+                  background: 'rgba(255,255,255,0.02)',
+                }}
+              >
+                No recent projects yet. Start a canvas and your recent work will appear here.
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
     </div>
   );
-};
-
-const bigBtnStyle: React.CSSProperties = {
-  width: 140, height: 100,
-  display: 'flex', flexDirection: 'column',
-  alignItems: 'center', justifyContent: 'center',
-  backgroundColor: '#2d2d2d',
-  border: '1px solid #3c3c3c',
-  borderRadius: 8,
-  color: '#aaa',
-  cursor: 'pointer',
-  fontSize: 12,
-  transition: 'all 0.15s',
 };
